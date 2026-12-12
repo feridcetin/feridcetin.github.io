@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Pentago 3D & Studio Apps</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at center, #1b1e36 0%, #0d0e1b 100%);
+      color: #fff; font-family: 'Segoe UI', Roboto, sans-serif;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      height: 100vh; overflow: hidden; padding: 15px;
+    }
+    .top-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; z-index: 60; }
+    .ad-badge { font-size: 11px; color: #8892b0; background: rgba(255,255,255,0.08); padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px; }
+    .close-btn {
+      width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.15);
+      color: #fff; font-size: 18px; font-weight: bold; border: 1px solid rgba(255,255,255,0.25);
+      display: flex; justify-content: center; align-items: center; cursor: pointer;
+    }
+    .header { text-align: center; z-index: 2; }
+    .game-title { font-size: 24px; font-weight: 800; color: #00f2fe; text-shadow: 0 0 12px rgba(0, 242, 254, 0.6); }
+    .instruction {
+      margin-top: 6px; font-size: 15px; font-weight: 600; background: rgba(255,255,255,0.1);
+      padding: 7px 16px; border-radius: 20px; border: 1px solid rgba(0, 242, 254, 0.3);
+      animation: pulseText 1.5s infinite;
+    }
+    @keyframes pulseText { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+
+    .board-container {
+      position: relative; width: min(85vw, 340px); height: min(85vw, 340px);
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      gap: 10px; padding: 10px; background: #14172b; border-radius: 18px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.7), inset 0 0 15px rgba(0,242,254,0.15);
+    }
+    .quadrant {
+      background: #1f2442; border-radius: 12px; display: grid;
+      grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 6px; padding: 8px; position: relative;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+    }
+    .quadrant.highlight-rotate { box-shadow: 0 0 20px #ff007f, inset 0 0 12px #ff007f; cursor: pointer; }
+    .cell {
+      background: #121528; border-radius: 50%; display: flex; justify-content: center; align-items: center;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.8); cursor: pointer;
+    }
+    .cell.target-cell { box-shadow: inset 0 0 10px #00f2fe, 0 0 12px rgba(0, 242, 254, 0.8); animation: glowCell 1s infinite alternate; }
+    @keyframes glowCell { from { transform: scale(0.95); } to { transform: scale(1.05); } }
+    .marble { width: 82%; height: 82%; border-radius: 50%; }
+    .marble.player { background: radial-gradient(circle at 30% 30%, #80f9ff, #00c6ff 45%, #0051a8 90%); box-shadow: 0 0 10px rgba(0, 198, 255, 0.6); }
+    .marble.ai { background: radial-gradient(circle at 30% 30%, #ff8a9e, #ff2a55 45%, #8a001c 90%); }
+    .marble.win-glow { animation: winPulse 0.6s infinite alternate; box-shadow: 0 0 18px #fff, 0 0 25px #00f2fe; }
+    @keyframes winPulse { from { transform: scale(1); } to { transform: scale(1.18); } }
+
+    #hand-pointer { position: absolute; font-size: 36px; pointer-events: none; z-index: 20; transition: all 0.4s ease; animation: tapHand 0.9s infinite; }
+    @keyframes tapHand { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-4px, -6px) scale(0.88); } }
+    #rotate-badge {
+      display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: #ff007f; color: white; width: 44px; height: 44px; border-radius: 50%;
+      font-size: 24px; justify-content: center; align-items: center; z-index: 15; pointer-events: none;
+    }
+    .footer-cta {
+      width: 100%; max-width: 340px; padding: 13px; border-radius: 30px; border: none;
+      background: linear-gradient(90deg, #00c6ff, #0072ff); color: white;
+      font-size: 16px; font-weight: 800; cursor: pointer; margin-bottom: 5px;
+    }
+
+    #end-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(11, 13, 26, 0.97);
+      flex-direction: column; align-items: center;
+      z-index: 50; text-align: center; padding: 54px 16px 20px; overflow-y: auto;
+    }
+    .win-title { font-size: 28px; font-weight: 900; color: #00f2fe; flex-shrink: 0; }
+    .win-sub { font-size: 14px; color: #cbd5e1; margin: 6px 0 14px; max-width: 290px; flex-shrink: 0; }
+    .play-now-btn {
+      padding: 13px 38px; font-size: 18px; font-weight: 800; border-radius: 40px; border: none;
+      background: linear-gradient(90deg, #00e676, #00b0ff); color: #081226; cursor: pointer;
+      box-shadow: 0 0 20px rgba(0, 230, 118, 0.5); flex-shrink: 0;
+    }
+
+    .more-games-section {
+      width: 100%; max-width: 380px; margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    .more-title { font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 1px; margin-bottom: 10px; text-transform: uppercase; }
+    .games-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 15px; }
+    .game-card {
+      background: #1a1f3c; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 9px; display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left;
+    }
+    .game-card:active { transform: scale(0.96); border-color: #00f2fe; }
+    .game-icon {
+      width: 36px; height: 36px; border-radius: 9px; display: flex; justify-content: center;
+      align-items: center; font-size: 18px; flex-shrink: 0;
+    }
+    .game-info { overflow: hidden; }
+    .g-name { font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g-tag { font-size: 10px; color: #38bdf8; font-weight: 600; margin-top: 2px; }
+    .dev-page-btn {
+      width: 100%; padding: 11px; border-radius: 12px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.2); color: #e2e8f0; font-size: 13px;
+      font-weight: 700; cursor: pointer; margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <span class="ad-badge">FERID ÇETİN STUDIO</span>
+    <button class="close-btn" onclick="closePromo()">✕</button>
+  </div>
+
+  <div class="header">
+    <div class="game-title">PENTAGO 3D</div>
+    <div class="instruction" id="instruction-text">1. Place marble to line up 5!</div>
+  </div>
+
+  <div class="board-container" id="board">
+    <div id="hand-pointer">👆</div>
+  </div>
+
+  <button class="footer-cta" onclick="openStore('com.feridcetin.pentago')">INSTALL PENTAGO 3D</button>
+
+  <div id="end-overlay">
+    <div class="win-title">5 IN A ROW! 🎉</div>
+    <div class="win-sub">Master the twist! Play full Pentago 3D against smart AI.</div>
+    <button class="play-now-btn" onclick="openStore('com.feridcetin.pentago')">PLAY PENTAGO 3D</button>
+
+    <div class="more-games-section">
+      <div class="more-title">All Games & Apps By Ferid Çetin</div>
+      <div class="games-grid" id="games-list"></div>
+      <button class="dev-page-btn" onclick="openDeveloperPage()">VIEW ALL ON GOOGLE PLAY →</button>
+    </div>
+  </div>
+  <script>
+    const allStudioApps = [
+      { name: "Tents & Trees", icon: "⛺", color: "#15803d", pkg: "com.feridcetin.tents_game" },
+      { name: "Merge Sea", icon: "🐠", color: "#0284c7", pkg: "com.feridcetin.merge_deniz" },
+      { name: "Cat Queens", icon: "🐱", color: "#b45309", pkg: "com.feridcetin.cat_queens" },
+      { name: "Sudoku", icon: "🔢", color: "#4f46e5", pkg: "com.feridcetin.sudoku" },
+      { name: "Chain Triangle", icon: "🔺", color: "#db2777", pkg: "com.feridcetin.chaintriangle" },
+      { name: "Bestemşe", icon: "🪨", color: "#78350f", pkg: "com.feridcetin.bestemsegame" },
+      { name: "Küre Oyunu", icon: "🪐", color: "#6d28d9", pkg: "com.feridcetin.kuregame" },
+      { name: "Tabu", icon: "🗣️", color: "#dc2626", pkg: "com.feridcetin.tabumobile" },
+      { name: "Kelimeler", icon: "🔤", color: "#0d9488", pkg: "com.feridcetin.konusmaisigi" },
+      { name: "FocusLock", icon: "🔒", color: "#334155", pkg: "com.feridcetin.focuslock" },
+      { name: "Maqam Tuner", icon: "🎻", color: "#9333ea", pkg: "com.feridcetin.maqam_tuner" },
+      { name: "Kuran Meali", icon: "📖", color: "#059669", pkg: "com.feridcetin.kuranikerimturkcemeali" }
+    ];
+
+    let step = 1;
+    const initialBoard = [
+      ['P', 'P', 'P',  '', 'A', '',  'A', '', ''],
+      ['',  '',  '',   '', 'A', 'P', '',  '', 'P'],
+      ['',  'A', '',   '', '',  '',  'P', '', 'A'],
+      ['A', '',  '',   '', 'P', '',  '',  'A', '']
+    ];
+
+    const boardEl = document.getElementById('board');
+    const handEl = document.getElementById('hand-pointer');
+    const instrEl = document.getElementById('instruction-text');
+
+    function initBoard() {
+      for (let q = 0; q < 4; q++) {
+        const quad = document.createElement('div');
+        quad.className = 'quadrant';
+        quad.id = 'quad-' + q;
+        if (q === 1) {
+          const badge = document.createElement('div');
+          badge.id = 'rotate-badge';
+          badge.innerHTML = '↺';
+          quad.appendChild(badge);
+        }
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.id = 'cell-' + q + '-' + c;
+          const val = initialBoard[q][c];
+          if (val === 'P' || val === 'A') {
+            const m = document.createElement('div');
+            m.className = 'marble ' + (val === 'P' ? 'player' : 'ai');
+            cell.appendChild(m);
+          }
+          if (q === 1 && c === 2) {
+            cell.classList.add('target-cell');
+            cell.onclick = function() { handlePlaceMarble(cell); };
+          }
+          quad.appendChild(cell);
+        }
+        boardEl.appendChild(quad);
+      }
+
+      const gamesListEl = document.getElementById('games-list');
+      allStudioApps.forEach(function(app) {
+        const card = document.createElement('div');
+        card.className = 'game-card';
+        card.onclick = function() { openStore(app.pkg); };
+        card.innerHTML =
+          '<div class="game-icon" style="background:' + app.color + '">' + app.icon + '</div>' +
+          '<div class="game-info">' +
+            '<div class="g-name">' + app.name + '</div>' +
+            '<div class="g-tag">FREE • INSTALL</div>' +
+          '</div>';
+        gamesListEl.appendChild(card);
+      });
+
+      setTimeout(function() {
+        const target = document.getElementById('cell-1-2');
+        const rect = target.getBoundingClientRect();
+        const bRect = boardEl.getBoundingClientRect();
+        handEl.style.left = (rect.left - bRect.left + rect.width * 0.45) + 'px';
+        handEl.style.top = (rect.top - bRect.top + rect.height * 0.55) + 'px';
+      }, 200);
+    }
+
+    function handlePlaceMarble(cell) {
+      if (step !== 1) return;
+      step = 2;
+      cell.classList.remove('target-cell');
+      const m = document.createElement('div');
+      m.className = 'marble player';
+      cell.appendChild(m);
+
+      instrEl.innerText = "2. Tap the glowing board to twist!";
+      instrEl.style.borderColor = "#ff007f";
+      instrEl.style.color = "#ff80bf";
+
+      const quad1 = document.getElementById('quad-1');
+      quad1.classList.add('highlight-rotate');
+      document.getElementById('rotate-badge').style.display = 'flex';
+
+      const qRect = quad1.getBoundingClientRect();
+      const bRect = boardEl.getBoundingClientRect();
+      handEl.style.left = (qRect.left - bRect.left + qRect.width * 0.48) + 'px';
+      handEl.style.top = (qRect.top - bRect.top + qRect.height * 0.55) + 'px';
+
+      quad1.onclick = function() { handleRotateQuad(quad1); };
+    }
+
+    function handleRotateQuad(quad1) {
+      if (step !== 2) return;
+      step = 3;
+      handEl.style.display = 'none';
+      document.getElementById('rotate-badge').style.display = 'none';
+      quad1.classList.remove('highlight-rotate');
+      quad1.style.transform = 'rotate(-90deg)';
+
+      setTimeout(function() {
+        ['cell-0-0', 'cell-0-1', 'cell-0-2', 'cell-1-2', 'cell-1-5'].forEach(function(id) {
+          const marble = document.getElementById(id).querySelector('.marble');
+          if (marble) marble.classList.add('win-glow');
+        });
+        instrEl.innerText = "VICTORY! 5 IN A ROW!";
+        instrEl.style.color = "#00e676";
+      }, 450);
+
+      setTimeout(function() {
+        document.getElementById('end-overlay').style.display = 'flex';
+      }, 1500);
+    }
+
+    function closePromo() {
+      if (typeof AndroidPromo !== 'undefined') { AndroidPromo.closeAd(); }
+    }
+
+    function openStore(packageName) {
+      if (typeof AndroidPromo !== 'undefined') {
+        AndroidPromo.openStore(packageName);
+      } else {
+        window.open("https://play.google.com/store/apps/details?id=" + packageName, "_blank");
+      }
+    }
+
+    function openDeveloperPage() {
+      const devUrl = "https://play.google.com/store/apps/developer?id=Ferid+%C3%87ET%C4%B0N";
+      if (typeof AndroidPromo !== 'undefined') {
+        AndroidPromo.openUrl(devUrl);
+      } else {
+        window.open(devUrl, "_blank");
+      }
+    }
+
+    initBoard();
+  </script>
+</body>
+</html>
